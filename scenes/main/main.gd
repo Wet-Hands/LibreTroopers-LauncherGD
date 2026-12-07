@@ -23,8 +23,13 @@ const RELEASES_PAGE_URL = "https://github.com/LibreGamesFoundation/LibreTroopers
 @onready var release_notes: RichTextLabel = %ReleaseNotes
 @onready var open_release_button: Button = %OpenReleaseButton
 @onready var release_request: HTTPRequest = %ReleaseRequest
+@onready var galaxy_panel: GalaxyPanel = %Galaxy
 
 var _installed_version: String = ""
+var _busy_jobs: int = 0
+## False for the automatic check at startup, which stays quiet unless an
+## update is available so it doesn't hide the galaxy's status.
+var _releases_user_requested: bool = false
 var _releases: Array[Dictionary] = []
 var _shown_releases: Array[Dictionary] = []
 
@@ -33,8 +38,8 @@ func _ready() -> void:
 	Engine.max_fps = FOCUSED_FPS
 	version_label.text = "Launcher v%s" % LAUNCHER_VERSION
 	play_button.pressed.connect(_on_play_pressed)
-	update_button.pressed.connect(_fetch_releases)
-	refresh_button.pressed.connect(_fetch_releases)
+	update_button.pressed.connect(_fetch_releases.bind(true))
+	refresh_button.pressed.connect(_fetch_releases.bind(true))
 	%BrowseButton.pressed.connect(file_dialog.popup_centered)
 	%SaveButton.pressed.connect(_save_settings)
 	file_dialog.file_selected.connect(func(path: String) -> void: game_path_edit.text = path)
@@ -43,9 +48,12 @@ func _ready() -> void:
 	release_list.item_selected.connect(_show_release)
 	open_release_button.pressed.connect(_open_selected_release)
 	release_request.request_completed.connect(_on_releases_received)
+	galaxy_panel.status_changed.connect(_set_status)
+	galaxy_panel.busy_changed.connect(_set_busy)
 	open_release_button.disabled = true
 	_load_settings()
 	_fetch_releases()
+	_initalize_discord()
 
 
 func _notification(what: int) -> void:
@@ -64,6 +72,9 @@ func _on_play_pressed() -> void:
 		_set_status("Game executable not found. Set it in Settings.")
 		return
 	var args: PackedStringArray = launch_args_edit.text.split(" ", false)
+	play_button.disabled = true
+	args.append_array(await galaxy_panel.get_launch_args())
+	play_button.disabled = false
 	var pid: int = OS.create_process(path, args)
 	if pid == -1:
 		_set_status("Failed to start the game.")
@@ -72,12 +83,25 @@ func _on_play_pressed() -> void:
 	if close_on_launch_check.button_pressed:
 		get_tree().quit()
 
+# --- Discord RPC ------------------------------------------------------------
+
+func _initalize_discord() -> void:
+	var presence := DiscordRichPresence.new()
+	presence.app_id = "1579363725985456270"  # Discord Developer Portal
+	add_child(presence)  # An autoload is the perfect parent.
+	presence.set_activity({
+		"details": "In the Fungus Cave",
+		"state": "Level 12",
+		"timestamps": {"start": int(Time.get_unix_time_from_system())},
+		"assets": {"large_image": "black_hole_icon"},
+	})
 
 # --- GitHub releases --------------------------------------------------------
 
-func _fetch_releases() -> void:
+func _fetch_releases(user_requested: bool = false) -> void:
 	if release_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
+	_releases_user_requested = user_requested
 	var headers: PackedStringArray = [
 		"User-Agent: LibreTroopers-Launcher/%s" % LAUNCHER_VERSION,
 		"Accept: application/vnd.github+json",
@@ -86,24 +110,24 @@ func _fetch_releases() -> void:
 	if release_request.request(RELEASES_API_URL, headers) != OK:
 		_set_status("Could not start the release check.")
 		return
-	_set_busy(true)
-	_set_status("Checking for releases...")
+	_set_releases_busy(true)
+	_set_release_status("Checking for releases...")
 
 
 func _on_releases_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	_set_busy(false)
+	_set_releases_busy(false)
 	if result != HTTPRequest.RESULT_SUCCESS:
-		_set_status("Could not reach GitHub. Check your connection.")
+		_set_release_status("Could not reach GitHub. Check your connection.")
 		return
 	if code == 403 or code == 429:
-		_set_status("GitHub rate limit reached. Try again later.")
+		_set_release_status("GitHub rate limit reached. Try again later.")
 		return
 	if code != 200:
-		_set_status("GitHub returned HTTP %d." % code)
+		_set_release_status("GitHub returned HTTP %d." % code)
 		return
 	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if not data is Array:
-		_set_status("Unexpected response from GitHub.")
+		_set_release_status("Unexpected response from GitHub.")
 		return
 	_releases.clear()
 	for entry: Variant in data:
@@ -171,11 +195,11 @@ func _report_latest_release() -> void:
 			latest = release
 			break
 	if latest.is_empty():
-		_set_status("No releases published yet.")
+		_set_release_status("No releases published yet.")
 		return
 	var tag: String = _field(latest, "tag_name")
 	if tag == _installed_version:
-		_set_status("Up to date (%s)." % tag)
+		_set_release_status("Up to date (%s)." % tag)
 	else:
 		_set_status("Latest release: %s" % tag)
 
@@ -198,10 +222,16 @@ func _field(data: Dictionary, key: String) -> String:
 	return value if value is String else ""
 
 
-func _set_busy(busy: bool) -> void:
+func _set_releases_busy(busy: bool) -> void:
 	update_button.disabled = busy
 	refresh_button.disabled = busy
-	progress_bar.indeterminate = busy
+	_set_busy(busy)
+
+
+## Counts running jobs so the progress bar only stops when all have finished.
+func _set_busy(busy: bool) -> void:
+	_busy_jobs = maxi(_busy_jobs + (1 if busy else -1), 0)
+	progress_bar.indeterminate = _busy_jobs > 0
 
 
 # --- Settings ---------------------------------------------------------------
@@ -217,7 +247,9 @@ func _load_settings() -> void:
 
 
 func _save_settings() -> void:
+	# Load first so sections owned by other panels (e.g. galaxies) are kept.
 	var config: ConfigFile = ConfigFile.new()
+	config.load(CONFIG_PATH)
 	config.set_value("game", "path", game_path_edit.text.strip_edges())
 	config.set_value("game", "args", launch_args_edit.text.strip_edges())
 	config.set_value("game", "installed_version", _installed_version)
@@ -226,6 +258,12 @@ func _save_settings() -> void:
 		_set_status("Settings saved.")
 	else:
 		_set_status("Could not save settings.")
+
+
+## Status for release checks: only shown when the user asked for the check.
+func _set_release_status(text: String) -> void:
+	if _releases_user_requested:
+		_set_status(text)
 
 
 func _set_status(text: String) -> void:

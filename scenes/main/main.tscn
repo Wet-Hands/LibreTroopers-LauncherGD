@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://b34dsc5utofqr" path="res://scenes/main/main.gd" id="1_hyk8p"]
 [ext_resource type="Theme" uid="uid://b1if6jny2di2v" path="res://theme/main_theme.tres" id="2_theme"]
 [ext_resource type="Texture2D" uid="uid://jc6djjoynend" path="res://assets/black_hole_icon.svg" id="3_logo"]
+[ext_resource type="Script" uid="uid://btk43ggm2clrg" path="res://scenes/main/galaxy_panel.gd" id="4_galaxy_panel"]
+[ext_resource type="Script" uid="uid://1thic3d4nvk0" path="res://scripts/classes/galaxy_client.gd" id="5_galaxy_client"]
 
 [node name="Main" type="Control" unique_id=1809996248]
 layout_mode = 3
@@ -71,7 +73,210 @@ layout_mode = 2
 size_flags_vertical = 3
 current_tab = 0
 
+[node name="Galaxy" type="MarginContainer" parent="Margin/VBox/Tabs" unique_id=180226187]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+script = ExtResource("4_galaxy_panel")
+metadata/_tab_index = 0
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Tabs/Galaxy" unique_id=1661276036]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ConnectRow" type="HBoxContainer" parent="Margin/VBox/Tabs/Galaxy/VBox" unique_id=798296380]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UrlLabel" type="Label" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow" unique_id=742232514]
+layout_mode = 2
+text = "Galaxy"
+
+[node name="GalaxyUrlEdit" type="LineEdit" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow" unique_id=1677954598]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "https://galaxy.example.net"
+clear_button_enabled = true
+
+[node name="RecentGalaxiesButton" type="OptionButton" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow" unique_id=847686351]
+unique_name_in_owner = true
+layout_mode = 2
+fit_to_longest_item = false
+
+[node name="ConnectButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow" unique_id=458778874]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Connect"
+
+[node name="BrowserSignInButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Sign in on the galaxy's website with a passkey or a sign-in provider."
+text = "Sign in with Browser"
+
+[node name="CancelBrowserButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Cancel"
+
+[node name="DisconnectButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/ConnectRow" unique_id=1418273712]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Disconnect"
+
+[node name="AutoConnectCheck" type="CheckBox" parent="Margin/VBox/Tabs/Galaxy/VBox" unique_id=1539131148]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Connect to the last galaxy when the launcher starts"
+
+[node name="Split" type="HSplitContainer" parent="Margin/VBox/Tabs/Galaxy/VBox" unique_id=1093641132]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split" unique_id=1494011]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GalaxyInfo" type="RichTextLabel" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left" unique_id=881937876]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 2
+selection_enabled = true
+
+[node name="AccountRow" type="HBoxContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ManageAccountButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/AccountRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Opens the galaxy's account page: keys, passkeys, linked accounts, or deleting your account. The website signs in separately from the launcher."
+disabled = true
+text = "Manage Account"
+
+[node name="RegisterPanel" type="VBoxContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left" unique_id=277139927]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RegisterTitle" type="Label" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel" unique_id=1268180546]
+layout_mode = 2
+text = "Create an account on this galaxy"
+
+[node name="RegisterNote" type="Label" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel" unique_id=357351676]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_type_variation = &"SubtleLabel"
+autowrap_mode = 3
+
+[node name="RegisterGrid" type="GridContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel" unique_id=1714511449]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="PlayerNameLabel" type="Label" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel/RegisterGrid" unique_id=1958833680]
+layout_mode = 2
+text = "Player name"
+
+[node name="PlayerNameEdit" type="LineEdit" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel/RegisterGrid" unique_id=1199166641]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "2 to 32 characters"
+max_length = 32
+
+[node name="InviteCodeLabel" type="Label" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel/RegisterGrid" unique_id=570220830]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invite code"
+
+[node name="InviteCodeEdit" type="LineEdit" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel/RegisterGrid" unique_id=116423878]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RegisterButtons" type="HBoxContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="BrowserSignUpButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel/RegisterButtons"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Sign up or sign in on the galaxy's website with a passkey or a sign-in provider."
+text = "Sign Up with Browser"
+
+[node name="RegisterButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Left/RegisterPanel/RegisterButtons" unique_id=789410859]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Register with This Computer's Key"
+
+[node name="Right" type="VBoxContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split" unique_id=163102275]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="WarInfo" type="RichTextLabel" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right" unique_id=932088568]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 2
+text = "The galaxy's war appears here once you connect."
+selection_enabled = true
+
+[node name="RefreshWarButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right" unique_id=839965538]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+disabled = true
+text = "Refresh War"
+
+[node name="GalaxyClient" type="Node" parent="Margin/VBox/Tabs/Galaxy" unique_id=572186663]
+unique_name_in_owner = true
+script = ExtResource("5_galaxy_client")
+
+[node name="WarRefreshTimer" type="Timer" parent="Margin/VBox/Tabs/Galaxy" unique_id=1572275806]
+unique_name_in_owner = true
+one_shot = true
+
+[node name="ServerKeyDialog" type="ConfirmationDialog" parent="Margin/VBox/Tabs/Galaxy" unique_id=1378033629]
+unique_name_in_owner = true
+title = "Server key changed"
+size = Vector2i(480, 220)
+ok_button_text = "Trust New Key"
+dialog_autowrap = true
+
+[node name="IdentityDialog" type="ConfirmationDialog" parent="Margin/VBox/Tabs/Galaxy" unique_id=1720866104]
+unique_name_in_owner = true
+title = "Sign-in key not found"
+size = Vector2i(580, 340)
+ok_button_text = "Create New Key"
+dialog_autowrap = true
+
+[node name="AddKeyDialog" type="ConfirmationDialog" parent="Margin/VBox/Tabs/Galaxy"]
+unique_name_in_owner = true
+title = "Sign in with this computer next time?"
+size = Vector2i(580, 300)
+ok_button_text = "Yes, Add This Computer"
+dialog_autowrap = true
+cancel_button_text = "Not Now"
+
 [node name="News" type="RichTextLabel" parent="Margin/VBox/Tabs" unique_id=1904268771]
+visible = false
 layout_mode = 2
 bbcode_enabled = true
 text = "[b]Patch 0.1.0[/b]
@@ -80,7 +285,7 @@ text = "[b]Patch 0.1.0[/b]
 
 [b]Welcome to LibreTroopers![/b]
 News and announcements will appear here."
-metadata/_tab_index = 0
+metadata/_tab_index = 1
 
 [node name="Releases" type="MarginContainer" parent="Margin/VBox/Tabs" unique_id=1557421686]
 visible = false
@@ -89,7 +294,7 @@ theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 12
-metadata/_tab_index = 1
+metadata/_tab_index = 2
 
 [node name="VBox" type="VBoxContainer" parent="Margin/VBox/Tabs/Releases" unique_id=1270919408]
 layout_mode = 2
@@ -150,7 +355,7 @@ theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 12
-metadata/_tab_index = 2
+metadata/_tab_index = 3
 
 [node name="VBox" type="VBoxContainer" parent="Margin/VBox/Tabs/Settings" unique_id=1417576774]
 layout_mode = 2
@@ -206,6 +411,48 @@ layout_mode = 2
 size_flags_horizontal = 8
 text = "Save Settings"
 
+[node name="KeySeparator" type="HSeparator" parent="Margin/VBox/Tabs/Settings/VBox"]
+layout_mode = 2
+
+[node name="KeyTitle" type="Label" parent="Margin/VBox/Tabs/Settings/VBox"]
+layout_mode = 2
+text = "This computer's sign-in key"
+
+[node name="KeyNote" type="Label" parent="Margin/VBox/Tabs/Settings/VBox"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+theme_type_variation = &"SubtleLabel"
+text = "The launcher signs in to galaxies with this key. If you lose your old key, a galaxy's GM can give your account this one: send them its fingerprint. Back up the key file to keep it safe."
+autowrap_mode = 3
+
+[node name="IdentityRow" type="HBoxContainer" parent="Margin/VBox/Tabs/Settings/VBox" unique_id=1624980155]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="IdentityLabel" type="Label" parent="Margin/VBox/Tabs/Settings/VBox/IdentityRow" unique_id=769388541]
+layout_mode = 2
+text = "Key fingerprint"
+
+[node name="FingerprintLabel" type="Label" parent="Margin/VBox/Tabs/Settings/VBox/IdentityRow" unique_id=1252329287]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SubtleLabel"
+text_overrun_behavior = 3
+
+[node name="CopyFingerprintButton" type="Button" parent="Margin/VBox/Tabs/Settings/VBox/IdentityRow" unique_id=805273082]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Copy"
+
+[node name="ShowKeyFileButton" type="Button" parent="Margin/VBox/Tabs/Settings/VBox/IdentityRow" unique_id=1576746495]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Opens the folder with identity.key. Back this file up: this computer signs in to your accounts with it."
+disabled = true
+text = "Back Up Key..."
+
 [node name="About" type="RichTextLabel" parent="Margin/VBox/Tabs" unique_id=1157886217]
 visible = false
 layout_mode = 2
@@ -214,7 +461,7 @@ text = "[b]LibreTroopers Launcher[/b]
 A lightweight launcher built with Godot.
 
 Licensed under the terms in the LICENSE file."
-metadata/_tab_index = 3
+metadata/_tab_index = 4
 
 [node name="Footer" type="HBoxContainer" parent="Margin/VBox" unique_id=1876402176]
 layout_mode = 2
