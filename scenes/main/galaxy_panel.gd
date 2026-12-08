@@ -6,6 +6,8 @@ extends MarginContainer
 
 signal status_changed(text: String)
 signal busy_changed(busy: bool)
+## Emitted when the player connects, signs in, or disconnects.
+signal galaxy_changed
 
 const CONFIG_PATH = "user://launcher.cfg"
 const MAX_RECENT_GALAXIES = 8
@@ -373,6 +375,7 @@ func _register() -> void:
 # --- Galaxy, account and war display -------------------------------------------
 
 func _show_galaxy_info() -> void:
+	galaxy_changed.emit()
 	galaxy_info.clear()
 	if client.manifest.is_empty():
 		galaxy_info.add_text("Not connected.\n\nEnter the address of a LibreTroopers galaxy and press Connect.")

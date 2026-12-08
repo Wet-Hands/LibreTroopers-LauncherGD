@@ -666,6 +666,20 @@ func get_map_background(image_url: String) -> Dictionary:
 	return {"ok": true, "image": image}
 
 
+## A page of the galaxy's news: {"posts": [...], "total": n}, pinned
+## posts first, then newest first. Each post has "id", "title", "body"
+## (Markdown), "pinned", "published_at" and "updated_at". Scheduled posts
+## appear once their time comes, so ask again now and then. Galaxies
+## without news answer "not_found" (or "http_404").
+func get_posts(limit := 20, offset := 0) -> Dictionary:
+	var r: Dictionary = await _request(HTTPClient.METHOD_GET, "/api/v1/posts?limit=%d&offset=%d" % [limit, offset])
+	if r.code != 200:
+		return _fail(r)
+	if not (r.json is Dictionary and r.json.get("posts") is Array):
+		return {"ok": false, "error": "invalid_response", "message": "The galaxy sent news that can't be read."}
+	return {"ok": true, "posts": r.json.posts, "total": int(r.json.get("total", 0))}
+
+
 ## The galaxy website's look and names (colors, terms and words), which
 ## the launcher can use to match it. Older galaxies answer "not_found".
 func get_site() -> Dictionary:

@@ -24,6 +24,7 @@ const RELEASES_PAGE_URL = "https://github.com/LibreGamesFoundation/LibreTroopers
 @onready var open_release_button: Button = %OpenReleaseButton
 @onready var release_request: HTTPRequest = %ReleaseRequest
 @onready var galaxy_panel: GalaxyPanel = %Galaxy
+@onready var news_panel: NewsPanel = %News
 
 var _installed_version: String = ""
 var _busy_jobs: int = 0
@@ -50,6 +51,8 @@ func _ready() -> void:
 	release_request.request_completed.connect(_on_releases_received)
 	galaxy_panel.status_changed.connect(_set_status)
 	galaxy_panel.busy_changed.connect(_set_busy)
+	news_panel.client = galaxy_panel.client
+	galaxy_panel.galaxy_changed.connect(news_panel.on_galaxy_changed)
 	open_release_button.disabled = true
 	_load_settings()
 	_fetch_releases()
