@@ -15,6 +15,9 @@
 ##         if result.ok:
 ##             await client.add_key_to_account()
 ##
+## To draw the war map, read get_war() and get_war_map() (and get_site()
+## for the galaxy's colors and names), and give them to a GalaxyMap.
+##
 ## Every method returns a Dictionary with "ok": bool. On failure it also
 ## has "error" (the server's stable error code, or one of this script's
 ## own: "network", "invalid_manifest", "server_key_changed",
@@ -621,6 +624,57 @@ func get_history(planet_id: String, from := "", to := "") -> Dictionary:
 	if r.code != 200:
 		return _fail(r)
 	return {"ok": true, "history": r.json}
+
+
+## How to draw the galaxy map: its settings and each sector's territory.
+## It only changes with the ruleset, so fetch it again only when the war's
+## ruleset_version differs from the map's. Galaxies older than the map
+## settings answer "not_found" (or "http_404").
+func get_war_map() -> Dictionary:
+	var r: Dictionary = await _request(HTTPClient.METHOD_GET, "/api/v1/war/map")
+	if r.code != 200:
+		return _fail(r)
+	if not r.json is Dictionary:
+		return {"ok": false, "error": "invalid_response", "message": "The galaxy sent a map that can't be read."}
+	return {"ok": true, "map": r.json}
+
+
+## The map's background image, from the map's background.image_url, as an
+## Image. Only loads images from the galaxy itself.
+func get_map_background(image_url: String) -> Dictionary:
+	var path := image_url
+	if path.begins_with(base_url + "/"):
+		path = path.trim_prefix(base_url)
+	if not path.begins_with("/") or path.begins_with("//"):
+		return {"ok": false, "error": "invalid_url", "message": "The map's background isn't on this galaxy."}
+	var r: Dictionary = await _request(HTTPClient.METHOD_GET, path, null, false)
+	if r.code != 200:
+		return _fail(r)
+	var bytes: PackedByteArray = r.body
+	var image := Image.new()
+	var loaded := ERR_FILE_UNRECOGNIZED
+	# The server only takes PNG, JPEG and WebP backgrounds.
+	if bytes.size() >= 8 and bytes.slice(0, 8) == PackedByteArray([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]):
+		loaded = image.load_png_from_buffer(bytes)
+	elif bytes.size() >= 3 and bytes.slice(0, 3) == PackedByteArray([0xFF, 0xD8, 0xFF]):
+		loaded = image.load_jpg_from_buffer(bytes)
+	elif bytes.size() >= 12 and bytes.slice(0, 4).get_string_from_ascii() == "RIFF" \
+			and bytes.slice(8, 12).get_string_from_ascii() == "WEBP":
+		loaded = image.load_webp_from_buffer(bytes)
+	if loaded != OK:
+		return {"ok": false, "error": "invalid_image", "message": "The map's background image can't be read."}
+	return {"ok": true, "image": image}
+
+
+## The galaxy website's look and names (colors, terms and words), which
+## the launcher can use to match it. Older galaxies answer "not_found".
+func get_site() -> Dictionary:
+	var r: Dictionary = await _request(HTTPClient.METHOD_GET, "/api/v1/site")
+	if r.code != 200:
+		return _fail(r)
+	if not r.json is Dictionary:
+		return {"ok": false, "error": "invalid_response", "message": "The galaxy sent settings that can't be read."}
+	return {"ok": true, "site": r.json}
 
 
 # --- Plumbing -------------------------------------------------------------

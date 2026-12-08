@@ -32,6 +32,8 @@ var config_path: String = CONFIG_PATH
 @onready var invite_edit: LineEdit = %InviteCodeEdit
 @onready var register_button: Button = %RegisterButton
 @onready var browser_sign_up_button: Button = %BrowserSignUpButton
+@onready var war_tabs: TabContainer = %WarTabs
+@onready var galaxy_map: GalaxyMap = %GalaxyMap
 @onready var war_info: RichTextLabel = %WarInfo
 @onready var refresh_war_button: Button = %RefreshWarButton
 @onready var fingerprint_label: Label = %FingerprintLabel
@@ -47,6 +49,10 @@ var _busy: bool = false
 var _browser_waiting: bool = false
 var _identity_browser_button: Button
 var _notice_dialog: AcceptDialog
+## The galaxy's map layout, fetched again when its ruleset changes.
+var _map_layout: Dictionary = {}
+var _map_background_url: String = ""
+var _site_loaded: bool = false
 
 
 func _ready() -> void:
@@ -77,6 +83,8 @@ func _ready() -> void:
 	_notice_dialog.size = Vector2i(560, 260)
 	add_child(_notice_dialog)
 	war_refresh_timer.timeout.connect(_refresh_war)
+	war_tabs.set_tab_title(0, "Map")
+	war_tabs.set_tab_title(1, "War")
 	_load_config()
 	_update_fingerprint()
 	_show_galaxy_info()
@@ -185,6 +193,10 @@ func _clear_galaxy_display() -> void:
 	refresh_war_button.disabled = true
 	war_info.clear()
 	war_info.add_text("The galaxy's war appears here once you connect.")
+	_map_layout = {}
+	_map_background_url = ""
+	_site_loaded = false
+	galaxy_map.clear_map("The galaxy's map appears here once you connect.")
 	_show_galaxy_info()
 	_refresh_controls()
 
@@ -418,8 +430,44 @@ func _refresh_war() -> void:
 		return
 	var war: Dictionary = result.war
 	_show_war(war)
+	if not await _update_map(war, requested_from):
+		return
 	# The war only changes once per tick, so never poll faster than that.
 	war_refresh_timer.start(maxi(int(war.get("tick_minutes", 5)), 1) * 60.0)
+
+
+## Draws the war on the map. Loads what changes rarely first: the galaxy's
+## colors and names once, and the map's layout when the ruleset changes.
+## False if the player disconnected or switched galaxy meanwhile.
+func _update_map(war: Dictionary, requested_from: String) -> bool:
+	if not _site_loaded:
+		var site: Dictionary = await client.get_site()
+		if client.base_url != requested_from:
+			return false
+		# Older galaxies have none: the map keeps the launcher's colors.
+		_site_loaded = true
+		if site.ok:
+			galaxy_map.set_site(site.site)
+	if _map_layout.is_empty() or _text(_map_layout, "ruleset_version") != _text(war, "ruleset_version"):
+		var loaded: Dictionary = await client.get_war_map()
+		if client.base_url != requested_from:
+			return false
+		# Older galaxies have no layout: the map then fits the planets.
+		_map_layout = loaded.map if loaded.ok else {}
+	var background: Variant = _map_layout.get("background")
+	var image_url: String = _text(background, "image_url") if background is Dictionary else ""
+	if image_url != _map_background_url:
+		_map_background_url = image_url
+		var texture: Texture2D = null
+		if not image_url.is_empty():
+			var image: Dictionary = await client.get_map_background(image_url)
+			if client.base_url != requested_from:
+				return false
+			if image.ok:
+				texture = ImageTexture.create_from_image(image.image)
+		galaxy_map.set_background(texture)
+	galaxy_map.show_war(_map_layout, war)
+	return true
 
 
 func _show_war(war: Dictionary) -> void:
