@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://jc6djjoynend" path="res://assets/black_hole_icon.svg" id="3_logo"]
 [ext_resource type="Script" uid="uid://btk43ggm2clrg" path="res://scenes/main/galaxy_panel.gd" id="4_galaxy_panel"]
 [ext_resource type="Script" uid="uid://1thic3d4nvk0" path="res://scripts/classes/galaxy_client.gd" id="5_galaxy_client"]
+[ext_resource type="Script" uid="uid://bte3c7yqnelta" path="res://scripts/classes/nodes/galaxy_map.gd" id="6_galaxy_map"]
 
 [node name="Main" type="Control" unique_id=1809996248]
 layout_mode = 3
@@ -230,13 +231,28 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="WarInfo" type="RichTextLabel" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right" unique_id=932088568]
+[node name="WarTabs" type="TabContainer" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+current_tab = 0
+
+[node name="GalaxyMap" type="Control" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right/WarTabs"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(320, 260)
+layout_mode = 2
+script = ExtResource("6_galaxy_map")
+metadata/_tab_index = 0
+
+[node name="WarInfo" type="RichTextLabel" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right/WarTabs" unique_id=932088568]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 focus_mode = 2
 text = "The galaxy's war appears here once you connect."
 selection_enabled = true
+metadata/_tab_index = 1
 
 [node name="RefreshWarButton" type="Button" parent="Margin/VBox/Tabs/Galaxy/VBox/Split/Right" unique_id=839965538]
 unique_name_in_owner = true
