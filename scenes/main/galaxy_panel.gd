@@ -13,6 +13,10 @@ const CONFIG_PATH = "user://launcher.cfg"
 const MAX_RECENT_GALAXIES = 8
 const NAME_MIN_LENGTH = 2
 const NAME_MAX_LENGTH = 32
+## The war is read again at least this often, and just after each turn.
+const WAR_POLL_SEC = 300.0
+## How many of the war's latest events the War tab lists.
+const LATEST_EVENTS = 6
 
 ## Where the recent galaxies are saved. Tests point it elsewhere.
 var config_path: String = CONFIG_PATH
@@ -435,8 +439,50 @@ func _refresh_war() -> void:
 	_show_war(war)
 	if not await _update_map(war, requested_from):
 		return
-	# The war only changes once per tick, so never poll faster than that.
-	war_refresh_timer.start(maxi(int(war.get("tick_minutes", 5)), 1) * 60.0)
+	war_refresh_timer.start(_seconds_until_refresh(war))
+
+
+## When to look at the war again: just after the next turn ends, and at
+## least every few minutes, so the war starting, pausing or ending, and new
+## attacks, show up between turns.
+func _seconds_until_refresh(war: Dictionary) -> float:
+	var next_turn: float = _unix_time(_text(war, "next_tick_at"))
+	if next_turn <= 0.0:
+		return WAR_POLL_SEC
+	# A few seconds late, so the turn has been played.
+	return clampf(next_turn - Time.get_unix_time_from_system() + 5.0, 10.0, WAR_POLL_SEC)
+
+
+## Seconds since 1970 for an RFC 3339 time in UTC, or 0 if there is none.
+func _unix_time(rfc3339: String) -> float:
+	if rfc3339.length() < 19:
+		return 0.0
+	return float(Time.get_unix_time_from_datetime_string(rfc3339.left(19)))
+
+
+## "11 h 42 min", "5 min", "under a minute".
+func _duration(seconds: float) -> String:
+	var minutes: int = int(seconds / 60.0)
+	if minutes < 1:
+		return "under a minute"
+	if minutes < 60:
+		return "%d min" % minutes
+	if minutes < 48 * 60:
+		return "%d h %d min" % [minutes / 60, minutes % 60]
+	return "%d days" % (minutes / (24 * 60))
+
+
+## A turn length in hours: "12 hours", "30 minutes", "2 days".
+func _turn_length(turn_hours: float) -> String:
+	if turn_hours < 1.0:
+		return "%d minutes" % roundi(turn_hours * 60.0)
+	if turn_hours >= 48.0 and is_zero_approx(fmod(turn_hours, 24.0)):
+		return "%d days" % roundi(turn_hours / 24.0)
+	if is_equal_approx(turn_hours, 1.0):
+		return "1 hour"
+	if is_equal_approx(turn_hours, roundf(turn_hours)):
+		return "%d hours" % roundi(turn_hours)
+	return "%s hours" % String.num(turn_hours, 2)
 
 
 ## Draws the war on the map. Loads what changes rarely first: the galaxy's
@@ -482,10 +528,18 @@ func _show_war(war: Dictionary) -> void:
 		planet_names[_text(planet, "id")] = _text(planet, "name")
 
 	war_info.clear()
-	var title: String = "Galactic War  |  Tick %d" % int(war.get("tick", 0))
-	if war.get("paused", false):
-		title += "  (paused)"
+	var status: String = _text(war, "status")
+	var title: String = "Galactic War  |  Turn %d" % int(war.get("tick", 0))
+	match status:
+		"preparing":
+			title += "  (not started)"
+		"ended":
+			title += "  (ended)"
+		_:
+			if war.get("paused", false):
+				title += "  (paused)"
 	_add_heading(war_info, title)
+	war_info.add_text(_war_status_line(war) + "\n\n")
 
 	var orders: Array = war.get("major_orders", [])
 	if not orders.is_empty():
@@ -506,9 +560,21 @@ func _show_war(war: Dictionary) -> void:
 				_short_date(_text(event, "deadline"))])
 		war_info.add_text("\n")
 
+	var events: Array = war.get("events", [])
+	if not events.is_empty():
+		_add_heading(war_info, "Latest")
+		for event: Variant in events.slice(0, LATEST_EVENTS):
+			if event is Dictionary:
+				war_info.add_text("- %s  |  turn %d, %s\n" % [_event_text(event, factions, planet_names),
+					int(event.get("tick", 0)), _short_date(_text(event, "at"))])
+		war_info.add_text("\n")
+
+	var attacked: Dictionary = {}
+	for event: Dictionary in defenses:
+		attacked[_text(event, "planet")] = true
 	_add_heading(war_info, "Planets")
-	war_info.push_table(3)
-	for header: String in ["Planet", "Owner", "Liberation"]:
+	war_info.push_table(4)
+	for header: String in ["Planet", "Owner", "Liberation", ""]:
 		war_info.push_cell()
 		war_info.push_bold()
 		war_info.add_text(header + "   ")
@@ -523,9 +589,69 @@ func _show_war(war: Dictionary) -> void:
 		war_info.add_text("   ")
 		war_info.pop()
 		war_info.push_cell()
-		war_info.add_text("%.1f%%" % float(planet.get("liberation", 0.0)))
+		war_info.add_text("%.1f%%   " % float(planet.get("liberation", 0.0)))
+		war_info.pop()
+		war_info.push_cell()
+		if attacked.has(_text(planet, "id")):
+			war_info.add_text("Under attack")
+		elif planet.get("attackable", false) == true:
+			war_info.add_text("Front line" if _text(war, "attack_scope") != "any" else "Can be attacked")
 		war_info.pop()
 	war_info.pop()
+
+
+## The line under the war's title: when the next turn ends, or why none is
+## coming.
+func _war_status_line(war: Dictionary) -> String:
+	var every: String = ""
+	if war.get("turn_hours") is float or war.get("turn_hours") is int:
+		every = " (a turn every %s)" % _turn_length(float(war.turn_hours))
+	match _text(war, "status"):
+		"preparing":
+			return "The war hasn't started yet."
+		"ended":
+			var outcome: String = _text(war, "outcome")
+			return "The war is over: %s." % (outcome.capitalize() if outcome in ["victory", "defeat"] else "it ended")
+	if war.get("paused", false):
+		return "The war is paused%s." % every
+	var next_turn: float = _unix_time(_text(war, "next_tick_at"))
+	if next_turn <= 0.0:
+		return "The war is running%s." % every
+	return "Next turn in %s%s." % [_duration(next_turn - Time.get_unix_time_from_system()), every]
+
+
+## One war event as a sentence.
+func _event_text(event: Dictionary, factions: Dictionary, planet_names: Dictionary) -> String:
+	var planet: String = planet_names.get(_text(event, "planet"), _text(event, "planet"))
+	var faction_id: String = _text(event, "faction")
+	var faction: String = _text(factions.get(faction_id, {}), "name")
+	if faction.is_empty():
+		faction = faction_id
+	match _text(event, "kind"):
+		"war_started":
+			return "The war began"
+		"war_paused":
+			return "The war was paused"
+		"war_resumed":
+			return "The war resumed"
+		"war_ended":
+			match _text(event, "outcome"):
+				"victory":
+					return "The war ended in victory"
+				"defeat":
+					return "The war ended in defeat"
+			return "The war is over"
+		"planet_captured":
+			return "%s taken from %s" % [planet, faction]
+		"planet_lost":
+			return "%s lost to %s" % [planet, faction]
+		"attack_started":
+			return "%s attacked %s" % [faction, planet]
+		"attack_held":
+			return "%s held against %s" % [planet, faction]
+		"attack_cancelled":
+			return "%s's attack on %s ended" % [faction, planet]
+	return _text(event, "kind").capitalize()
 
 
 func _add_faction_name(factions: Dictionary, faction_id: String) -> void:
