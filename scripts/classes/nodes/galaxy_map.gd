@@ -287,6 +287,9 @@ func _build() -> void:
 			"biome_color": biome_colors.get(biome, Color.TRANSPARENT),
 			"liberation": clampf(_number(planet, "liberation", 0.0), 0.0, 100.0),
 			"attack": attacks.get(id, {}),
+			# An enemy planet the players can attack now (older servers
+			# don't say).
+			"attackable": planet.get("attackable", false) == true,
 			"data": planet,
 		}
 		_planet_index[id] = _planets.size()
@@ -451,8 +454,11 @@ func _draw_planet(planet: Dictionary) -> void:
 		for i: int in ATTACK_DASHES:
 			draw_arc(at, radius * 2.6, i * dash, i * dash + dash * 0.6, 6, _colors.attack, radius * 0.2, true)
 	var liberation: float = planet.liberation
-	if _layers.liberation and liberation > 0.0 and liberation < 100.0:
+	# The ring's track marks every planet in play: being liberated, or on
+	# the front line at 0%.
+	if _layers.liberation and liberation < 100.0 and (liberation > 0.0 or planet.attackable):
 		draw_arc(at, radius * 1.45, 0.0, TAU, CIRCLE_POINTS, _colors.track, radius * 0.32, true)
+	if _layers.liberation and liberation > 0.0 and liberation < 100.0:
 		var start: float = -PI / 2
 		var points: int = maxi(4, int(CIRCLE_POINTS * liberation / 100.0))
 		draw_arc(at, radius * 1.45, start, start + TAU * liberation / 100.0, points, _colors.liberation, radius * 0.32, true)
@@ -632,6 +638,8 @@ func _get_tooltip(at_position: Vector2) -> String:
 		roundi(planet.liberation), _word("liberated", "liberated")]
 	if not planet.attack.is_empty():
 		text += "\n" + _cap(_word("under_attack", "under attack"))
+	elif planet.attackable:
+		text += "\n%s can attack it" % _cap(_term("player", true))
 	return text
 
 
@@ -767,6 +775,11 @@ func _show_details() -> void:
 	if not biome.is_empty():
 		_details.add_text("\nBiome: %s" % _biome_names.get(biome, biome))
 	_details.add_text("\n%s: %.1f%%" % [_cap(_word("liberation", "liberation")), planet.liberation])
+	if planet.attackable:
+		_details.add_text("\n")
+		_details.push_color(_colors.liberation)
+		_details.add_text("%s can attack it" % _cap(_term("player", true)))
+		_details.pop()
 	if not planet.attack.is_empty():
 		var attacker: String = _text(planet.attack, "attacker")
 		_details.add_text("\n")
